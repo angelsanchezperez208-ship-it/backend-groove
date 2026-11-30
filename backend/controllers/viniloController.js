@@ -1,6 +1,7 @@
 // Controlador para el catálogo de vinilos
 const asyncHandler = require('express-async-handler')
 const Vinilo = require('../models/viniloModel')
+const { camposFaltantesVinilo } = require('../utils/reglasNegocio')
 
 // Obtener todos los vinilos (incluye filtro de búsqueda opcional)
 const getVinilos = asyncHandler(async (req, res) => {
@@ -32,7 +33,7 @@ const getViniloById = asyncHandler(async (req, res) => {
 const crearVinilo = asyncHandler(async (req, res) => {
     const { titulo, artista, genero, anio, precio, imagen, stock, descripcion } = req.body
 
-    if (!titulo || !artista || !genero || !anio || !precio || !imagen) {
+    if (camposFaltantesVinilo(req.body).length > 0) {
         res.status(400)
         throw new Error('Faltan campos obligatorios para registrar el vinilo')
     }

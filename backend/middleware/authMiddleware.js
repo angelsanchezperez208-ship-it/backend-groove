@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken')
 const asyncHandler = require('express-async-handler')
 const Usuario = require('../models/usuarioModel')
+const { esAdmin } = require('../utils/reglasNegocio')
 
 // Proteger rutas verificando el token JWT
 const protect = asyncHandler(async (req, res, next) => {
@@ -40,7 +41,7 @@ const protect = asyncHandler(async (req, res, next) => {
 
 // Verificar que el usuario tenga rol de administrador
 const soloAdmin = (req, res, next) => {
-    if (req.usuario && req.usuario.rol === 'admin') {
+    if (esAdmin(req.usuario)) {
         next()
     } else {
         res.status(403)
