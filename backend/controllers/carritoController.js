@@ -2,6 +2,17 @@
 const asyncHandler = require('express-async-handler')
 const Carrito = require('../models/carritoModel')
 const Vinilo = require('../models/viniloModel')
+const { validarCantidad, hayStockSuficiente } = require('../utils/reglasNegocio')
+
+// Valida la cantidad y responde 400 si no es un entero >= 1
+const leerCantidad = (res, valor) => {
+    try {
+        return validarCantidad(valor)
+    } catch (error) {
+        res.status(400)
+        throw error
+    }
+}
 
 // Obtener el carrito actual del usuario
 const getCarrito = asyncHandler(async (req, res) => {
@@ -17,12 +28,14 @@ const getCarrito = asyncHandler(async (req, res) => {
 
 // Agregar un ítem o aumentar su cantidad
 const agregarItem = asyncHandler(async (req, res) => {
-    const { viniloId, cantidad = 1 } = req.body
+    const { viniloId } = req.body
 
     if (!viniloId) {
         res.status(400)
         throw new Error('Falta el ID del vinilo')
     }
+
+    const cantidad = leerCantidad(res, req.body.cantidad ?? 1)
 
     const vinilo = await Vinilo.findById(viniloId)
     if (!vinilo) {
@@ -30,7 +43,7 @@ const agregarItem = asyncHandler(async (req, res) => {
         throw new Error('Vinilo no encontrado')
     }
 
-    if (vinilo.stock < cantidad) {
+    if (!hayStockSuficiente(vinilo.stock, cantidad)) {
         res.status(400)
         throw new Error('Stock insuficiente')
     }
@@ -48,12 +61,11 @@ const agregarItem = asyncHandler(async (req, res) => {
         const itemExistente = carrito.items.find(item => item.vinilo.toString() === viniloId)
 
         if (itemExistente) {
-            const nuevaCantidad = itemExistente.cantidad + cantidad
-            if (nuevaCantidad > vinilo.stock) {
+            if (!hayStockSuficiente(vinilo.stock, cantidad, itemExistente.cantidad)) {
                 res.status(400)
                 throw new Error('La cantidad excede el stock disponible')
             }
-            itemExistente.cantidad = nuevaCantidad
+            itemExistente.cantidad += cantidad
         } else {
             carrito.items.push({ vinilo: viniloId, cantidad, precioUnitario: vinilo.precio })
         }
@@ -66,13 +78,8 @@ const agregarItem = asyncHandler(async (req, res) => {
 
 // Cambiar la cantidad específica de un ítem
 const actualizarItem = asyncHandler(async (req, res) => {
-    const { cantidad } = req.body
     const { viniloId } = req.params
-
-    if (!cantidad || cantidad < 1) {
-        res.status(400)
-        throw new Error('Cantidad no válida')
-    }
+    const cantidad = leerCantidad(res, req.body.cantidad)
 
     const carrito = await Carrito.findOne({ usuario: req.usuario._id })
     if (!carrito) {
@@ -87,7 +94,7 @@ const actualizarItem = asyncHandler(async (req, res) => {
     }
 
     const vinilo = await Vinilo.findById(viniloId)
-    if (cantidad > vinilo.stock) {
+    if (!hayStockSuficiente(vinilo.stock, cantidad)) {
         res.status(400)
         throw new Error('Stock insuficiente')
     }

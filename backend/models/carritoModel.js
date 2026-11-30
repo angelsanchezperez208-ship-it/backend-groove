@@ -1,4 +1,5 @@
 const mongoose = require('mongoose')
+const { calcularTotal } = require('../utils/reglasNegocio')
 
 // Sub-esquema para los productos dentro del carrito
 const itemCarritoSchema = mongoose.Schema(
@@ -45,9 +46,7 @@ const carritoSchema = mongoose.Schema(
 
 // Calcular el total automáticamente antes de guardar
 carritoSchema.pre('save', function () {
-    this.total = this.items.reduce((acc, item) => {
-        return acc + item.precioUnitario * item.cantidad
-    }, 0)
+    this.total = calcularTotal(this.items)
 })
 
 module.exports = mongoose.model('Carrito', carritoSchema)
